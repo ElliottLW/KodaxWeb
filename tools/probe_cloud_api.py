@@ -49,7 +49,23 @@ def main() -> None:
     parser.add_argument("--camera-ip", help="read the camera's ID from it (get_udid)")
     parser.add_argument("--udid", help="the camera's ID, if not using --camera-ip")
     parser.add_argument("--out", default="cloud_probe.json")
+    parser.add_argument("--register", action="store_true",
+                        help="create a new account on the service first (asks for the details)")
     args = parser.parse_args()
+
+    if args.register:
+        new_user = input("New username (6-30 letters, digits or -.@_): ").strip()
+        new_email = input("Email for the account: ").strip()
+        new_pass = getpass.getpass("New password (hidden): ")
+        if getpass.getpass("Repeat password: ") != new_pass:
+            raise SystemExit("Passwords differ; nothing was sent.")
+        reply = call("POST", "/v1/users/account", {"Content-Type": "application/json"},
+                     json.dumps({"user_name": new_user, "email": new_email, "password": new_pass,
+                                 "confirm_password": new_pass, "tandc_id": "4"}).encode())
+        print(f"Sign-up reply: {reply['status']} {redact(reply['body'], [new_pass])[:300]}")
+        if reply["status"] != 200:
+            raise SystemExit("Sign-up failed; stopping.")
+        print("Account created. Confirm the email within 30 days. Now log in below.")
 
     udid = args.udid
     if args.camera_ip:
