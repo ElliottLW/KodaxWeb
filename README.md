@@ -152,6 +152,7 @@ kodaxweb/            the app
   setup_flow.py      the pairing steps, shared by the command and the web page
   ptz_limits.py      software end-stops for pan/tilt
   cloud_sink.py      local TLS accept for the dead cloud check (port 8894)
+  cloud_relay.py     research: record a camera's registration while relaying it to the live API
   static/            the web page
 data/                yours, git-ignored (created on first run)
   cameras.json       your cameras and saved settings (real IPs/MACs)

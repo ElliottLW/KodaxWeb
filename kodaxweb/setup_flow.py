@@ -290,8 +290,15 @@ async def run_setup(
     utc_offset_minutes: int,
     flicker: int,
     hotspot_ssid: str = "",
+    cloud_host: str = "",
+    cloud_token: str = "",
 ) -> AsyncIterator[dict[str, Any]]:
-    """Run the pairing steps, yielding a progress record for each."""
+    """Run the pairing steps, yielding a progress record for each.
+
+    ``cloud_host`` points the camera's server addresses at that machine (for
+    ``kodaxweb.cloud_relay``), and ``cloud_token`` is the account token it
+    registers with. Both are for research; leave them out normally.
+    """
     if not public_key.is_file():
         yield {"step": "validate", "ok": False,
                "detail": f"{public_key} is missing; see 'Setting up a new camera' in the README"}
@@ -318,6 +325,15 @@ async def run_setup(
         return
     command, encrypt, utf8 = wifi_command(hotspot, udid, firmware)
 
+    if cloud_host:
+        urls = {
+            "api_url": cloud_host, "mqtt_url": f"{cloud_host}:8894", "ntp_url": "pool.ntp.org",
+            "rms_url": cloud_host, "stun_url": cloud_host, "ana_url": f"{cloud_host}:9100",
+        }
+        query = "".join(f"&{k}={quote(v)}" for k, v in urls.items())
+        result = await _send(http, ip, "url_set", query)
+        yield {"step": "Point camera at relay", "ok": _ok(result), "detail": result, "optional": True}
+
     result = await _send(http, ip, "set_flicker", f"&value={flicker}")
     yield {"step": "Set mains frequency", "ok": _ok(result), "detail": result}
 
@@ -333,11 +349,11 @@ async def run_setup(
     if encrypt:
         result = await _send(
             http, ip, "set_reg_token",
-            f"&value={_aes_hex(secret, 'local')}&timezone={quote(offset)}",
+            f"&value={_aes_hex(secret, cloud_token or 'local')}&timezone={quote(offset)}",
         )
     else:
         result = await _send(
-            http, ip, "set_server_auth", f"&value=local&timezone={quote(offset)}"
+            http, ip, "set_server_auth", f"&value={quote(cloud_token or 'local')}&timezone={quote(offset)}"
         )
     yield {"step": "Set UTC offset", "ok": _ok(result), "detail": result, "optional": True}
 

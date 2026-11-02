@@ -87,6 +87,8 @@ async def _pair(args: argparse.Namespace) -> int:
             utc_offset_minutes=offset_minutes,
             flicker=args.flicker,
             hotspot_ssid=hotspot,
+            cloud_host=args.cloud_host or "",
+            cloud_token=args.cloud_token or "",
         ):
             last = step
             if step["ok"]:
@@ -131,6 +133,13 @@ def main() -> None:
     parser.add_argument(
         "--hotspot",
         help="the camera's KodakCam-… network name, if it can't be read automatically",
+    )
+    parser.add_argument(
+        "--cloud-host",
+        help="research: point the camera's server addresses at this machine (see cloud_relay)",
+    )
+    parser.add_argument(
+        "--cloud-token", help="research: account token the camera registers with"
     )
     parser.add_argument("-y", "--yes", action="store_true", help="don't ask for confirmation")
     args = parser.parse_args()
