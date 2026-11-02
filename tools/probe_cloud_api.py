@@ -55,8 +55,6 @@ def main() -> None:
     if args.camera_ip:
         with urllib.request.urlopen(f"http://{args.camera_ip}/?req=get_udid", timeout=8) as resp:
             udid = resp.read().decode().strip().split(":")[-1].strip()
-    if not udid:
-        raise SystemExit("Give --camera-ip or --udid.")
 
     username = input("Account email or username: ").strip()
     password = getpass.getpass("Password (hidden): ")
@@ -75,7 +73,10 @@ def main() -> None:
         pass
     if token:
         auth = {"Authorization": f"Bearer {token}"}
-        for path in (f"/v1/devices/{udid}", f"/v1/devices/{udid}/dst", "/v1/users/account"):
+        paths = ["/v1/users/account"]
+        if udid:
+            paths += [f"/v1/devices/{udid}", f"/v1/devices/{udid}/dst"]
+        for path in paths:
             results.append(call("GET", path, auth))
     else:
         print("Login failed; see the file for the server's reply.")
