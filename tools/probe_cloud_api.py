@@ -39,7 +39,8 @@ def redact(text: str, secrets: list[str]) -> str:
     for secret in secrets:
         if secret:
             text = text.replace(secret, "<redacted>")
-    return re.sub(r'("(?:access|refresh)_token"\s*:\s*")[^"]+', r"\1<redacted>", text)
+    text = re.sub(r'(\\?"(?:access|refresh)_token\\?"\s*:\s*\\?")[^"\\]+', r"\1<redacted>", text)
+    return re.sub(r"\w{6}E048AF\w+", "<camera-id>", text)
 
 
 def main() -> None:
