@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KodaxWeb</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d9302c'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -116,8 +117,8 @@
           <p class="muted small">Above 550 kbps the camera skips more frames, which shows as smearing until the next full frame.</p>
           <label class="field"><span>Mains frequency (anti-flicker)</span>
             <select data-key="flicker"><option value="50">50 Hz (UK/EU)</option><option value="60">60 Hz (US)</option></select></label>
-          <label class="field"><span>Image profile</span>
-            <select data-key="image_profile"><option value="0">Profile 0</option><option value="1">Profile 1</option><option value="2">Profile 2</option></select></label>
+          <label class="field"><span>Picture mode</span>
+            <select data-key="image_profile"><option value="0">Default</option><option value="1">Indoor</option><option value="2">Outdoor</option></select></label>
           <label class="toggle"><input type="checkbox" data-key="ceiling_mount"><span>Ceiling mount (flip image 180°)</span></label>
         </div>
 
@@ -193,8 +194,21 @@
     <!-- ── setup wizard ──────────────────────────────────────────── -->
     <section id="view-setup" class="view" hidden>
       <header class="cam-header"><div><h1>Set up a new camera</h1>
-        <div class="muted">Connects a camera in pairing mode to your Wi-Fi, without the Kodak cloud.</div></div></header>
-      <div class="cards narrow">
+        <div class="muted">Connects a camera in pairing mode to your Wi-Fi.</div></div></header>
+      <div class="cards narrow" id="setup-remote" hidden>
+        <div class="card">
+          <h2>Pair from a laptop</h2>
+          <p>This page runs on a server, and a camera in pairing mode only talks to devices on its own Wi-Fi network, which a server can't join. Pair it from a laptop that has this project installed:</p>
+          <ol class="steps-list">
+            <li>Hold the camera's pairing button until the LED flashes.</li>
+            <li>Join the <b>KodakCam-…</b> network it creates from the laptop.</li>
+            <li>Run <code>py -m kodaxweb.setup</code> and answer the questions.</li>
+            <li>Rejoin your own Wi-Fi, then use <b>Add camera</b> here with the camera's new IP.</li>
+          </ol>
+          <p class="muted small">A new camera may drop back to pairing mode a few minutes after joining, because it can't reach the Kodak cloud. Fixing that is still in progress.</p>
+        </div>
+      </div>
+      <div class="cards narrow" id="setup-wizard">
         <div class="card">
           <h2>1. Put the camera in pairing mode</h2>
           <p>Power the camera on and hold the pairing/reset button until the LED flashes. It then broadcasts its own Wi-Fi network called <b>KodakCam-…</b></p>

@@ -27,6 +27,7 @@ function toast(message, isError = false) {
 }
 
 function show(view) {
+  if (view !== "view-camera") document.title = "KodaxWeb";
   for (const id of ["view-empty", "view-camera", "view-setup"]) $("#" + id).hidden = id !== view;
 }
 
@@ -52,7 +53,8 @@ async function selectCamera(id) {
   state.current = state.cameras.find((c) => c.id === id);
   if (!state.current) return;
   $$("#camera-list button").forEach((b) => b.setAttribute("aria-current", b.dataset.id === id));
-  $("#cam-name").textContent = state.current.name;
+  $("#cam-name").textContent = document.title = state.current.name;
+  $("#view-camera").classList.add("unavailable");  // hides the previous camera's data until this one answers
   $("#rename-form").hidden = true;
   $("#cam-name").hidden = $("#btn-rename").hidden = false;
   $("#cam-sub").textContent = `${state.current.ip} · ${state.current.mac}`;
@@ -69,8 +71,13 @@ async function refreshStatus() {
     if (state.current !== cam) return;
     state.status = s;
     renderStatus(s);
+    $("#view-camera").classList.remove("unavailable");
   } catch (err) {
-    $("#tiles").innerHTML = `<div class="tile wide"><div class="label">Offline</div><div class="sub">${esc(err.message)}</div></div>`;
+    $("#tiles").innerHTML = `<div class="tile wide offline-tile"><div class="label">Offline</div>
+      <div class="sub">${esc(err.message.replace(/:\s*$/, ""))}</div>
+      <div class="sub">Check the camera has power and is on this network, then try again.</div>
+      <button class="btn" id="btn-retry">Try again</button></div>`;
+    $("#btn-retry").onclick = refreshStatus;
   }
 }
 
@@ -617,7 +624,7 @@ function bindActions() {
       cam.name = saved.name;
       const item = $(`#camera-list button[data-id="${cam.id}"] span`);
       if (item) item.textContent = cam.name;
-      if (state.current === cam) $("#cam-name").textContent = cam.name;
+      if (state.current === cam) $("#cam-name").textContent = document.title = cam.name;
       showRename(false);
       toast("Renamed");
     } catch (err) {
@@ -705,6 +712,10 @@ function bindAdd() {
 
 function bindSetup() {
   let found = null;
+  // The wizard talks to the camera from this server, so it only works when the page is opened on that same PC.
+  const onServer = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  $("#setup-wizard").hidden = !onServer;
+  $("#setup-remote").hidden = onServer;
   $("#btn-setup").onclick = () => {
     stopLive();
     state.current = null;

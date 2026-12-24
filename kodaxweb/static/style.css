@@ -177,8 +177,21 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 .toast.error { background: var(--danger); color: #fff; }
 
 @media (max-width: 900px) {
-  .shell { grid-template-columns: 1fr; }
+  .shell { grid-template-columns: 1fr; align-content: start; }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
+  .sidebar { flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-items: center; padding: 12px 14px; }
+  .brand { flex: 1 0 100%; padding: 0 8px 4px; }
+  .camera-list { flex: 1 0 100%; flex-direction: row; overflow-x: auto; margin: 0; }
+  .camera-list button { flex: none; min-width: 110px; }
+  .cam-header { flex-wrap: wrap; }
   .grid-top { grid-template-columns: 1fr; }
   main { padding: 16px; }
 }
+
+:focus-visible, .camera-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.unavailable .cards, .unavailable .live-card { display: none; }
+.unavailable .grid-top { grid-template-columns: 1fr; }
+.offline-tile .btn { margin-top: 10px; }
+.steps-list { margin: 0 0 12px; padding-left: 20px; }
+.steps-list li { margin-bottom: 6px; }
+code { font: 13px ui-monospace, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
