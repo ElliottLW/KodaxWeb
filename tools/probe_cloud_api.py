@@ -91,7 +91,7 @@ def main() -> None:
     if token:
         # The 401s after a good login mean the token isn't being sent the way the server wants.
         # Try the likely forms on one path and keep the first the server accepts.
-        auth = {"Authorization": f"Bearer {token}"}
+        auth, in_url = {"Authorization": f"Bearer {token}"}, False
         forms = [
             ("Bearer header", f"/v1/users/devices", {"Authorization": f"Bearer {token}", "Accept": "application/json"}),
             ("bearer header", "/v1/users/devices", {"Authorization": f"bearer {token}", "Accept": "application/json"}),
@@ -103,13 +103,18 @@ def main() -> None:
             result["request"] = f"GET /v1/users/devices  [{label}]"
             results.append(result)
             if result["status"] != 401:
-                auth = headers if "Authorization" in headers else {}
+                in_url = "Authorization" not in headers
+                auth = headers
                 break
         paths = ["/v1/users/account", "/v1/users/apps"]
         if udid:
             paths += [f"/v1/users/devices/{udid}", f"/v1/devices/{udid}/dst"]
         for path in paths:
-            results.append(call("GET", path, auth))
+            # the working form must be repeated on every call, or the server answers 401
+            sent = f"{path}{'&' if '?' in path else '?'}access_token={token}" if in_url else path
+            result = call("GET", sent, auth)
+            result["request"] = f"GET {path}"
+            results.append(result)
     else:
         print("Login failed; see the file for the server's reply.")
 
