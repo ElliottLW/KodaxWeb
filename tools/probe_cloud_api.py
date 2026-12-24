@@ -89,8 +89,23 @@ def main() -> None:
     except ValueError:
         pass
     if token:
+        # The 401s after a good login mean the token isn't being sent the way the server wants.
+        # Try the likely forms on one path and keep the first the server accepts.
         auth = {"Authorization": f"Bearer {token}"}
-        paths = ["/v1/users/account", "/v1/users/devices", "/v1/users/apps"]
+        forms = [
+            ("Bearer header", f"/v1/users/devices", {"Authorization": f"Bearer {token}", "Accept": "application/json"}),
+            ("bearer header", "/v1/users/devices", {"Authorization": f"bearer {token}", "Accept": "application/json"}),
+            ("bare token header", "/v1/users/devices", {"Authorization": token, "Accept": "application/json"}),
+            ("access_token in URL", f"/v1/users/devices?access_token={token}", {"Accept": "application/json"}),
+        ]
+        for label, path, headers in forms:
+            result = call("GET", path, headers)
+            result["request"] = f"GET /v1/users/devices  [{label}]"
+            results.append(result)
+            if result["status"] != 401:
+                auth = headers if "Authorization" in headers else {}
+                break
+        paths = ["/v1/users/account", "/v1/users/apps"]
         if udid:
             paths += [f"/v1/users/devices/{udid}", f"/v1/devices/{udid}/dst"]
         for path in paths:
