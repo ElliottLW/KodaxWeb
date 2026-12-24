@@ -90,9 +90,9 @@ def main() -> None:
         pass
     if token:
         auth = {"Authorization": f"Bearer {token}"}
-        paths = ["/v1/users/account"]
+        paths = ["/v1/users/account", "/v1/users/devices", "/v1/users/apps"]
         if udid:
-            paths += [f"/v1/devices/{udid}", f"/v1/devices/{udid}/dst"]
+            paths += [f"/v1/users/devices/{udid}", f"/v1/devices/{udid}/dst"]
         for path in paths:
             results.append(call("GET", path, auth))
     else:
@@ -101,6 +101,8 @@ def main() -> None:
     secrets = [password, args.client_secret, basic, token, username]
     with open(args.out, "w", encoding="utf-8") as fh:
         fh.write(redact(json.dumps(results, indent=2), secrets))
+    for r in results:
+        print(f"  {r['status']}  {r['request']}")
     print(f"Wrote {args.out}. Tokens, your password and the client secret are removed; "
           "check it before sharing.")
 
