@@ -93,9 +93,10 @@ async def _read_request(reader: asyncio.StreamReader) -> tuple[str, str, dict[st
 
 
 class CloudRelay:
-    def __init__(self, data_dir: Path, upstream: str = UPSTREAM) -> None:
+    def __init__(self, data_dir: Path, upstream: str = UPSTREAM, forward: bool = True) -> None:
         self._data_dir = data_dir
         self._upstream = upstream
+        self._forward = forward  # False: record only, nothing leaves this machine
         self._log_path = data_dir / "cloud_capture.jsonl"
         self._http: aiohttp.ClientSession | None = None
 
@@ -107,13 +108,17 @@ class CloudRelay:
                 return
             method, path, headers, body = request
             assert self._http is not None
-            out_headers = {k: v for k, v in headers.items() if k not in _HOP_HEADERS}
-            async with self._http.request(
-                method, self._upstream + path, headers=out_headers, data=body or None,
-                timeout=aiohttp.ClientTimeout(total=30),
-            ) as resp:
-                payload = await resp.read()
-                status, reply_headers = resp.status, dict(resp.headers)
+            if self._forward:
+                out_headers = {k: v for k, v in headers.items() if k not in _HOP_HEADERS}
+                async with self._http.request(
+                    method, self._upstream + path, headers=out_headers, data=body or None,
+                    timeout=aiohttp.ClientTimeout(total=30),
+                ) as resp:
+                    payload = await resp.read()
+                    status, reply_headers = resp.status, dict(resp.headers)
+            else:
+                payload = b'{"status":200,"msg":"Success","data":null}'
+                status, reply_headers = 200, {"Content-Type": "application/json"}
             self._record(peer, method, path, headers, body, status, reply_headers, payload)
             keep = {k: v for k, v in reply_headers.items()
                     if k.lower() in ("content-type", "cache-control", "date")}
@@ -154,10 +159,12 @@ def main() -> None:
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=443)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+    parser.add_argument("--no-forward", action="store_true",
+                        help="record the camera's requests and answer them ourselves; send nothing upstream")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     try:
-        asyncio.run(CloudRelay(args.data_dir).run(args.host, args.port))
+        asyncio.run(CloudRelay(args.data_dir, forward=not args.no_forward).run(args.host, args.port))
     except KeyboardInterrupt:
         pass
 
