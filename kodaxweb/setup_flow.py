@@ -226,6 +226,17 @@ def current_hotspot_ssid() -> str:
     return ""
 
 
+def detect_hotspot(udid: str) -> str:
+    """The camera's hotspot name: as the OS reports it, else worked out from the UDID."""
+    name = current_hotspot_ssid()
+    if name.startswith(SSID_PREFIXES + ENCRYPTED_HOTSPOT_PREFIXES):
+        return name
+    # Windows hides Wi-Fi names unless Location is on. Only model 006's naming is confirmed.
+    if model_code(udid) == "006":
+        return f"KodakCam-C006{udid[12:18]}"
+    return ""
+
+
 def build_network_request(ssid: str, password: str, security: str, *, utf8: bool = False) -> str:
     """The Wi-Fi details string the camera expects (WPA or open networks).
 
@@ -279,6 +290,15 @@ async def find_camera(
     return None
 
 
+def server_urls(cloud_host: str = "") -> dict[str, str]:
+    """Server addresses for ``url_set``; factory values unless ``cloud_host`` is given."""
+    host = lambda name: cloud_host or f"{name}-t01-r3.perimetersafe.com"  # noqa: E731
+    return {
+        "api_url": host("api"), "mqtt_url": f"{host('mqtt')}:8894", "ntp_url": "pool.ntp.org",
+        "rms_url": host("rms"), "stun_url": host("stun"), "ana_url": f"{host('mt')}:9100",
+    }
+
+
 async def run_setup(
     http: aiohttp.ClientSession,
     public_key: Path,
@@ -290,8 +310,15 @@ async def run_setup(
     utc_offset_minutes: int,
     flicker: int,
     hotspot_ssid: str = "",
+    cloud_host: str = "",
+    cloud_token: str = "",
 ) -> AsyncIterator[dict[str, Any]]:
-    """Run the pairing steps, yielding a progress record for each."""
+    """Run the pairing steps, yielding a progress record for each.
+
+    The server addresses are always sent, because a reset camera can lose them.
+    ``cloud_token`` is the account token it registers with. ``cloud_host``
+    replaces the addresses, for research with ``kodaxweb.cloud_relay``.
+    """
     if not public_key.is_file():
         yield {"step": "validate", "ok": False,
                "detail": f"{public_key} is missing; see 'Setting up a new camera' in the README"}
@@ -308,7 +335,7 @@ async def run_setup(
     if not _is_udid(udid):
         return
     firmware = await _send(http, ip, "get_version")
-    hotspot = hotspot_ssid or current_hotspot_ssid()
+    hotspot = hotspot_ssid or detect_hotspot(udid)
     if not hotspot:
         yield {
             "step": "Camera hotspot",
@@ -317,6 +344,10 @@ async def run_setup(
         }
         return
     command, encrypt, utf8 = wifi_command(hotspot, udid, firmware)
+
+    query = "".join(f"&{k}={quote(v)}" for k, v in server_urls(cloud_host).items())
+    result = await _send(http, ip, "url_set", query)
+    yield {"step": "Set server addresses", "ok": _ok(result), "detail": result, "optional": True}
 
     result = await _send(http, ip, "set_flicker", f"&value={flicker}")
     yield {"step": "Set mains frequency", "ok": _ok(result), "detail": result}
@@ -333,11 +364,11 @@ async def run_setup(
     if encrypt:
         result = await _send(
             http, ip, "set_reg_token",
-            f"&value={_aes_hex(secret, 'local')}&timezone={quote(offset)}",
+            f"&value={_aes_hex(secret, cloud_token or 'local')}&timezone={quote(offset)}",
         )
     else:
         result = await _send(
-            http, ip, "set_server_auth", f"&value=local&timezone={quote(offset)}"
+            http, ip, "set_server_auth", f"&value={quote(cloud_token or 'local')}&timezone={quote(offset)}"
         )
     yield {"step": "Set UTC offset", "ok": _ok(result), "detail": result, "optional": True}
 

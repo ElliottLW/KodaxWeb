@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import ctypes
 import getpass
 import sys
 from datetime import datetime
@@ -32,10 +33,12 @@ def _ask(prompt: str, default: str = "") -> str:
 def _local_timezone() -> str:
     """The laptop's IANA time zone name, if it can be worked out."""
     try:
-        import tzlocal  # optional
-
-        return str(tzlocal.get_localzone_name())
-    except Exception:  # noqa: BLE001 - any failure just means "ask"
+        if sys.platform == "win32":
+            name, err = ctypes.create_unicode_buffer(64), ctypes.c_int(0)
+            ctypes.CDLL("icu.dll").ucal_getDefaultTimeZone(name, 64, ctypes.byref(err))
+            return name.value if "/" in name.value else ""
+        return str(Path("/etc/localtime").resolve()).partition("zoneinfo/")[2]
+    except OSError:
         return ""
 
 
@@ -57,7 +60,7 @@ async def _pair(args: argparse.Namespace) -> int:
             return 1
         print(f"Found camera {camera['mac']} (firmware {camera['firmware']}) at {camera['ip']}.\n")
 
-        hotspot = args.hotspot or setup_flow.current_hotspot_ssid()
+        hotspot = args.hotspot or setup_flow.detect_hotspot(camera["udid"])
         if not hotspot:
             hotspot = _ask("Camera hotspot name (the KodakCam-… network, not your home Wi-Fi)")
         print(f"Camera hotspot: {hotspot}")
@@ -67,7 +70,8 @@ async def _pair(args: argparse.Namespace) -> int:
         password = ""
         if security != "OPEN":
             password = args.password or getpass.getpass("Wi-Fi password (hidden): ")
-        timezone = args.timezone or _ask("Time zone, e.g. Europe/London", _local_timezone() or "UTC")
+        timezone = args.timezone or _local_timezone() or _ask("Time zone, e.g. Europe/London", "UTC")
+        print(f"Time zone: {timezone}  (change with --timezone)")
         offset = datetime.now().astimezone().utcoffset()
         offset_minutes = int(offset.total_seconds() // 60) if offset else 0
 
@@ -87,6 +91,8 @@ async def _pair(args: argparse.Namespace) -> int:
             utc_offset_minutes=offset_minutes,
             flicker=args.flicker,
             hotspot_ssid=hotspot,
+            cloud_host=args.cloud_host or "",
+            cloud_token=args.cloud_token or "",
         ):
             last = step
             if step["ok"]:
@@ -131,6 +137,13 @@ def main() -> None:
     parser.add_argument(
         "--hotspot",
         help="the camera's KodakCam-… network name, if it can't be read automatically",
+    )
+    parser.add_argument(
+        "--cloud-host",
+        help="research: point the camera's server addresses at this machine (see cloud_relay)",
+    )
+    parser.add_argument(
+        "--cloud-token", help="account token the camera registers with (tools/get_cloud_token.py)"
     )
     parser.add_argument("-y", "--yes", action="store_true", help="don't ask for confirmation")
     args = parser.parse_args()
