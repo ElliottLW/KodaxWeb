@@ -11,6 +11,6 @@
   <circle cx="118" cy="143" r="8" fill="#FFF1D6"/>
   <!-- wi-fi: pairing a camera -->
   <g fill="none" stroke="#FFF1D6" stroke-width="9" stroke-linecap="round">
-    <path d="M186 58 Q201 45 216 58"/><path d="M172 41 Q201 16 230 41"/>
+    <path d="M189.9 38.1 A22 22 0 0 1 209.9 58.1"/><path d="M191.7 18.2 A42 42 0 0 1 229.8 56.3"/>
   </g>
 </svg>

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.png" alt="KodaxWeb logo" width="160">
+  <img src="kodaxweb/static/logo.svg" alt="KodaxWeb logo" width="160">
 </p>
 
 <h1 align="center">KodaxWeb</h1>
