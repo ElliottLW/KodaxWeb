@@ -46,7 +46,10 @@ p { margin: 0 0 12px; }
 
 .shell { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
 .sidebar { background: var(--teal); color: var(--cream); padding: 20px 14px;
-  display: flex; flex-direction: column; gap: 8px; }
+  display: flex; flex-direction: column; gap: 8px;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.repo-link { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 8px; color: inherit; font-size: 13px; text-decoration: none; }
+.repo-link:hover { text-decoration: underline; }
 .brand { font: 600 23px var(--display); padding: 0 8px 14px; display: flex; align-items: center; }
 .brand img { margin-right: 8px; }
 .brand small { margin-left: 8px; font: 12px system-ui, sans-serif; color: #a9c2c4; }
@@ -199,11 +202,16 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; align-content: start; }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
-  .sidebar { flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-items: center; padding: 12px 14px; }
+  .sidebar { flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-items: center; padding: 12px 14px; position: relative; height: auto; }
+  .repo-link { position: absolute; top: 14px; right: 14px; margin: 0; gap: 0; font-size: 0; }
   .brand { flex: 1 0 100%; padding: 0 8px 4px; }
   .tile + .tile { border-left: 0; }
   .camera-list { flex: 1 0 100%; flex-direction: row; overflow-x: auto; margin: 0; }
-  .camera-list button { flex: none; min-width: 110px; }
+  .camera-list { gap: 8px; padding: 3px; }
+  .camera-list button { flex: none; flex-direction: row; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,241,214,.28); white-space: nowrap; }
+  .camera-list button[aria-current="true"] { border-color: var(--amber); }
+  /* the address is under the heading; keep the word for offline, so it isn't colour alone */
+  .camera-list button:not([data-online="false"]) small { display: none; }
   .cam-header { flex-wrap: wrap; }
   .grid-top { grid-template-columns: 1fr; }
   main { padding: 16px; }
