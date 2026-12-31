@@ -10,6 +10,7 @@ import argparse
 import asyncio
 import json
 import logging
+import time
 import uuid
 from pathlib import Path
 
@@ -127,6 +128,23 @@ async def list_cameras(request: web.Request) -> web.Response:
     return web.json_response(
         [{"id": cid, **cam} for cid, cam in request.app["cameras"].items()]
     )
+
+
+@api_errors
+async def online(request: web.Request) -> web.Response:
+    """Ask every camera whether it's there; remember when each last answered."""
+    seen = request.app["last_seen"]
+
+    async def check(cid: str, ip: str) -> tuple[str, dict]:
+        try:
+            await camera_api.command(request.app["http"], ip, "get_mac_address")
+        except camera_api.CameraError:
+            return cid, {"online": False, "last_seen": seen.get(cid)}
+        seen[cid] = time.time()
+        return cid, {"online": True, "last_seen": seen[cid]}
+
+    cameras = list(request.app["cameras"].items())
+    return web.json_response(dict(await asyncio.gather(*(check(i, c["ip"]) for i, c in cameras))))
 
 
 @api_errors
@@ -376,6 +394,7 @@ def make_app(
     app["cloud_sink"] = cloud_sink
     app["cameras"] = load_cameras(data_dir)
     app["hubs"] = {}
+    app["last_seen"] = {}
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
     app.on_response_prepare.append(revalidate_static)
@@ -386,6 +405,7 @@ def make_app(
     app.router.add_get("/", index)
     app.router.add_static("/static", STATIC)
     app.router.add_get("/api/cameras", list_cameras)
+    app.router.add_get("/api/online", online)
     app.router.add_post("/api/cameras", add_camera)
     app.router.add_patch("/api/cameras/{cam}", update_camera)
     app.router.add_delete("/api/cameras/{cam}", remove_camera)

@@ -20,7 +20,7 @@
 ## Features
 
 - **Live view** with sound (1280×720), snapshots and full screen
-- **Status** for battery, Wi-Fi, temperature, humidity, SD card and firmware
+- **Status** for temperature, humidity, battery, Wi-Fi and SD card, with each camera shown online or offline
 - **Controls** for night vision, picture, motion and sound detection, motion zones, SD recording and lullabies
 - **Pan and tilt** on models with a motor, with end-stop protection
 - **Set up a new or reset camera** without any Kodak server or account
@@ -103,6 +103,32 @@ Do the server steps above first. A camera in pairing mode only talks to devices 
 
    ```bash
    py -m kodaxweb.setup
+   ```
+
+   A successful run looks like this (made-up camera and network):
+
+   ```text
+   Looking for a camera in pairing mode...
+   Found camera AABBCC000001 (firmware 03.03.92) at 192.168.222.1.
+
+   Camera hotspot: KodakCam-C006000001
+   Your Wi-Fi name (2.4 GHz): Home-WiFi
+   Wi-Fi password (hidden):
+   Time zone: Europe/London  (change with --timezone)
+
+   Send these details to the camera? (y/n) [y]: y
+     Contact camera: done
+     Set server addresses: done
+     Set mains frequency: done
+     Exchange encryption key: done
+     Set UTC offset: done
+     Set timezone: done
+     Send Wi-Fi details: done
+     Restart camera: done
+
+   Setup finished. The camera is restarting onto 'Home-WiFi'.
+   Losing the KodakCam-... network is normal. Wait about a minute, reconnect
+   this laptop to your home Wi-Fi, then add the camera on the server (its MAC address is AABBCC000001, which helps find it in your router).
    ```
 
 4. Reconnect the laptop to your Wi-Fi. When the light turns solid blue, add the camera in the web app by its IP address.

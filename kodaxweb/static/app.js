@@ -39,13 +39,31 @@ async function loadCameras(selectId) {
   state.cameras = await api("/api/cameras");
   const list = $("#camera-list");
   list.innerHTML = state.cameras
-    .map((c) => `<button data-id="${c.id}"><span>${esc(c.name)}</span><small>${esc(c.ip)}</small></button>`)
+    .map((c) => `<button data-id="${c.id}"><span class="cam-label"><i class="dot"></i><span class="cam-title">${esc(c.name)}</span></span><small>${esc(c.ip)}</small></button>`)
     .join("");
   list.querySelectorAll("button").forEach((b) => (b.onclick = () => selectCamera(b.dataset.id)));
+  refreshOnline();
   const target = selectId || state.current?.id || state.cameras[0]?.id;
   if (target) selectCamera(target);
   else show("view-empty");
 }
+
+// Green dot: the camera answered just now. Offline ones also say so in words.
+async function refreshOnline() {
+  let online;
+  try { online = await api("/api/online"); } catch { return; }  // server unreachable: keep the last dots
+  for (const cam of state.cameras) {
+    const item = $(`#camera-list button[data-id="${cam.id}"]`);
+    const seen = online[cam.id];
+    if (!item || !seen) continue;
+    const at = seen.last_seen && new Date(seen.last_seen * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    item.dataset.online = seen.online;
+    item.title = seen.online ? "Online" : "Offline";
+    item.querySelector("small").textContent = seen.online ? cam.ip : at ? `Offline, last seen ${at}` : "Offline";
+  }
+}
+
+const setTitle = (name) => { document.title = name ? `KodaxWeb | ${name}` : "KodaxWeb"; };
 
 async function selectCamera(id) {
   stopLive();
@@ -53,7 +71,7 @@ async function selectCamera(id) {
   state.current = state.cameras.find((c) => c.id === id);
   if (!state.current) return;
   $$("#camera-list button").forEach((b) => b.setAttribute("aria-current", b.dataset.id === id));
-  $("#cam-name").textContent = document.title = state.current.name;
+  $("#cam-name").textContent = state.current.name; setTitle(state.current.name);
   $("#view-camera").classList.add("unavailable");  // hides the previous camera's data until this one answers
   $("#rename-form").hidden = true;
   $("#cam-name").hidden = $("#btn-rename").hidden = false;
@@ -76,8 +94,10 @@ async function refreshStatus() {
     $("#tiles").innerHTML = `<div class="tile wide offline-tile"><div class="label">Offline</div>
       <div class="sub">${esc(err.message.replace(/:\s*$/, ""))}</div>
       <div class="sub">Check the camera has power and is on this network, then try again.</div>
-      <button class="btn" id="btn-retry">Try again</button></div>`;
+      <button class="btn" id="btn-retry">Try again</button>
+      <button class="btn danger" id="btn-offline-remove">Remove camera</button></div>`;
     $("#btn-retry").onclick = refreshStatus;
+    $("#btn-offline-remove").onclick = () => $("#btn-remove").click();
   }
 }
 
@@ -100,17 +120,15 @@ function renderStatus(s) {
   const bat = s.battery;  // null when the camera doesn't report a level
   const sdOk = s.sd_card.capacity_mb > 0;
   $("#tiles").innerHTML = `
+    ${s.temperature !== null ? `<div class="tile wide"><div class="label">Room</div><div class="value">${s.temperature.toFixed(1)}°C · ${s.humidity ?? "?"}%</div></div>` : ""}
     <div class="tile"><div class="label">Battery</div><div class="value">${bat === null ? "—" : `${bat}%`}</div>
       <div class="sub">${s.charging ? "Charging" : "On battery"}</div>
       <div class="bar ${bat !== null && bat <= 25 ? "low" : ""}"><i style="width:${bat ?? 0}%"></i></div></div>
     <div class="tile"><div class="label">Wi-Fi</div><div class="value">${s.wifi_strength}%</div>
       <div class="sub">${esc(s.ssid)}</div>
       <div class="bar ${s.wifi_strength < 30 ? "low" : ""}"><i style="width:${s.wifi_strength}%"></i></div></div>
-    <div class="tile"><div class="label">Firmware</div><div class="value" style="font-size:18px">${esc(s.firmware)}</div>
-      <div class="sub">media ${esc(s.versions.media || "?")}</div></div>
     <div class="tile"><div class="label">SD card</div><div class="value" style="font-size:18px">${sdOk ? `${(s.sd_card.free_mb / 1024).toFixed(1)} GB free` : "None"}</div>
-      <div class="sub">${sdOk ? `of ${(s.sd_card.capacity_mb / 1024).toFixed(1)} GB` : "No card detected"}</div></div>
-    ${s.temperature !== null ? `<div class="tile wide"><div class="label">Room</div><div class="value">${s.temperature.toFixed(1)}°C · ${s.humidity ?? "?"}%</div></div>` : ""}`;
+      <div class="sub">${sdOk ? `of ${(s.sd_card.capacity_mb / 1024).toFixed(1)} GB` : "No card detected"}</div></div>`;
 
   for (const el of $$("[data-key]")) {
     const value = s.settings[el.dataset.key];
@@ -622,9 +640,12 @@ function bindActions() {
     try {
       const saved = await api(`/api/cameras/${cam.id}`, { method: "PATCH", body: { name } });
       cam.name = saved.name;
-      const item = $(`#camera-list button[data-id="${cam.id}"] span`);
+      const item = $(`#camera-list button[data-id="${cam.id}"] .cam-title`);
       if (item) item.textContent = cam.name;
-      if (state.current === cam) $("#cam-name").textContent = document.title = cam.name;
+      if (state.current === cam) {
+        $("#cam-name").textContent = cam.name;
+        setTitle(cam.name);
+      }
       showRename(false);
       toast("Renamed");
     } catch (err) {
@@ -633,6 +654,7 @@ function bindActions() {
   };
   $("#btn-remove").onclick = async () => {
     if (!confirm(`Remove ${state.current.name} from this app? The camera itself isn't changed.`)) return;
+    if (!confirm(`Are you sure? ${state.current.name} will disappear from KodaxWeb. To get it back you'll need to add it again using its IP address (${state.current.ip}).`)) return;
     await api(`/api/cameras/${state.current.id}`, { method: "DELETE" });
     state.current = null;
     loadCameras();
@@ -789,3 +811,4 @@ bindActions();
 bindAdd();
 bindSetup();
 loadCameras().catch((err) => toast(err.message, true));
+setInterval(refreshOnline, 30000);
