@@ -277,7 +277,7 @@ async def action(request: web.Request) -> web.Response:
 async def setup_find(request: web.Request) -> web.Response:
     found = await setup_flow.find_camera(request.app["http"])
     if found is not None:
-        found = {**found, "hotspot": setup_flow.current_hotspot_ssid()}
+        found = {**found, "hotspot": setup_flow.detect_hotspot(found["udid"])}
     return web.json_response({"camera": found})
 
 

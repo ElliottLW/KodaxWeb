@@ -57,7 +57,7 @@ async def _pair(args: argparse.Namespace) -> int:
             return 1
         print(f"Found camera {camera['mac']} (firmware {camera['firmware']}) at {camera['ip']}.\n")
 
-        hotspot = args.hotspot or setup_flow.current_hotspot_ssid()
+        hotspot = args.hotspot or setup_flow.detect_hotspot(camera["udid"])
         if not hotspot:
             hotspot = _ask("Camera hotspot name (the KodakCam-… network, not your home Wi-Fi)")
         print(f"Camera hotspot: {hotspot}")
@@ -139,7 +139,7 @@ def main() -> None:
         help="research: point the camera's server addresses at this machine (see cloud_relay)",
     )
     parser.add_argument(
-        "--cloud-token", help="research: account token the camera registers with"
+        "--cloud-token", help="account token the camera registers with (tools/get_cloud_token.py)"
     )
     parser.add_argument("-y", "--yes", action="store_true", help="don't ask for confirmation")
     args = parser.parse_args()

@@ -1,4 +1,4 @@
-"""Record a camera's cloud registration while relaying it to the live service.
+"""Record a camera's cloud registration, relaying it to the live service or not.
 
 Research tool: it sits between a camera and the still-running API server,
 passes every request through unchanged and writes each request/response pair
@@ -29,6 +29,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
 from . import DEFAULT_DATA_DIR
+from .local_cloud import local_reply
 
 _LOGGER = logging.getLogger("kodaxweb.cloud_relay")
 
@@ -117,8 +118,8 @@ class CloudRelay:
                     payload = await resp.read()
                     status, reply_headers = resp.status, dict(resp.headers)
             else:
-                payload = b'{"status":200,"msg":"Success","data":null}'
-                status, reply_headers = 200, {"Content-Type": "application/json"}
+                status, payload = local_reply(method, path, body)
+                reply_headers = {"Content-Type": "application/json;charset=UTF-8"}
             self._record(peer, method, path, headers, body, status, reply_headers, payload)
             keep = {k: v for k, v in reply_headers.items()
                     if k.lower() in ("content-type", "cache-control", "date")}
@@ -159,12 +160,12 @@ def main() -> None:
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=443)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
-    parser.add_argument("--no-forward", action="store_true",
-                        help="record the camera's requests and answer them ourselves; send nothing upstream")
+    parser.add_argument("--local", action="store_true",
+                        help="answer the camera ourselves (see local_cloud); send nothing to Kodak")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     try:
-        asyncio.run(CloudRelay(args.data_dir, forward=not args.no_forward).run(args.host, args.port))
+        asyncio.run(CloudRelay(args.data_dir, forward=not args.local).run(args.host, args.port))
     except KeyboardInterrupt:
         pass
 
