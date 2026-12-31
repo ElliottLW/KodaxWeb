@@ -193,41 +193,45 @@ def _reply(data: bytes) -> bytes | None:
     return None
 
 
-async def _session(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+async def _session(
+    reader: asyncio.StreamReader, writer: asyncio.StreamWriter, name_of=str
+) -> None:
     peer = writer.get_extra_info("peername")
+    who = name_of(peer[0])
+    connected = False
     ssl_object = writer.get_extra_info("ssl_object")
     cipher = ssl_object.cipher() if ssl_object is not None else None
-    _LOGGER.info("tls accepted from %s cipher=%s", peer, cipher)
+    _LOGGER.debug("tls accepted from %s cipher=%s", peer, cipher)
     try:
         buffer = bytearray()
         while True:
             data = await reader.read(512)
             if not data:
-                _LOGGER.info("cloud check %s closed", peer)
+                if connected:
+                    _LOGGER.info("%s disconnected", who)
                 break
             buffer.extend(data)
             while buffer:
                 try:
                     packet_size = _packet_size(buffer)
                 except ValueError:
-                    _LOGGER.info("cloud check %s sent an invalid MQTT packet", peer)
+                    _LOGGER.warning("%s sent an invalid MQTT packet", who)
                     return
                 if packet_size is None or len(buffer) < packet_size:
                     break
                 packet = bytes(buffer[:packet_size])
                 del buffer[:packet_size]
-                _LOGGER.info(
-                    "cloud check %s sent %d bytes type=0x%02x",
-                    peer,
-                    len(packet),
-                    packet[0],
-                )
+                _LOGGER.debug("%s sent %d bytes type=0x%02x", who, len(packet), packet[0])
+                if packet[0] & 0xF0 == 0x10:
+                    connected = True
+                    _LOGGER.info("%s connected", who)
                 reply = _reply(packet)
                 if reply is not None:
                     writer.write(reply)
                     await writer.drain()
     except (ConnectionError, TimeoutError, ssl.SSLError) as err:
-        _LOGGER.info("cloud check %s ended: %s", peer, type(err).__name__)
+        _LOGGER.log(logging.INFO if connected else logging.DEBUG,
+                    "%s connection lost (%s)", who, type(err).__name__)
     finally:
         writer.close()
         try:
@@ -240,6 +244,7 @@ class CloudSink:
     """TLS listener for the firmware's dead cloud check. LAN only."""
 
     def __init__(self, host: str, port: int = DEFAULT_PORT, data_dir: Path | None = None) -> None:
+        self.name_of = str  # the web app swaps in camera names
         self.host = host
         self.port = port
         self.data_dir = data_dir or Path("data")
@@ -254,9 +259,10 @@ class CloudSink:
         except ssl.SSLError:
             _LOGGER.debug("OpenSSL refused SECLEVEL=0; using default ciphers")
         context.load_cert_chain(cert_path, key_path)
-        self._server = await asyncio.start_server(_session, self.host, self.port, ssl=context)
+        self._server = await asyncio.start_server(
+            lambda r, w: _session(r, w, self.name_of), self.host, self.port, ssl=context)
         bound = ", ".join(str(sock.getsockname()) for sock in self._server.sockets or [])
-        _LOGGER.info("cloud sink listening on %s (local TLS, not a PerimeterSafe certificate)", bound)
+        _LOGGER.info("ready for cameras on %s", bound)
 
     async def close(self) -> None:
         if self._server is None:
