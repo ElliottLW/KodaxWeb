@@ -16,7 +16,7 @@ from pathlib import Path
 from aiohttp import WSMsgType, web
 import aiohttp
 
-from . import DEFAULT_DATA_DIR, camera_api, setup_flow
+from . import DEFAULT_DATA_DIR, __version__, camera_api, setup_flow
 from .cloud_sink import CloudSink
 from .live import AUDIO_AVAILABLE, LiveHub
 from .local_cloud import local_reply
@@ -308,7 +308,7 @@ async def setup_run(request: web.Request) -> web.StreamResponse:
 
 async def index(request: web.Request) -> web.Response:
     """The page, with script/style links versioned by file time (cache-busting)."""
-    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    html = (STATIC / "index.html").read_text(encoding="utf-8").replace("{{version}}", __version__)
     for name in ("app.js", "style.css"):
         version = int((STATIC / name).stat().st_mtime)
         html = html.replace(f"/static/{name}\"", f"/static/{name}?v={version}\"")
@@ -342,9 +342,29 @@ async def on_cleanup(app: web.Application) -> None:
 async def camera_cloud(request: web.Request) -> web.Response:
     """The registration calls a camera makes; needs HTTPS on 443 in front."""
     status, payload = local_reply(request.method, request.path, await request.read())
-    logging.getLogger("kodaxweb.local_cloud").info(
-        "camera %s %s -> %s", request.method, request.path, status)
+    log = logging.getLogger("kodaxweb.local_cloud")
+    log.debug("%s %s -> %s", request.method, request.path, status)
+    if request.path.endswith("/register") and status == 200:
+        mac = request.match_info["device"][6:18]
+        log.info("%s registered", next(
+            (f"camera '{c['name']}'" for c in request.app["cameras"].values()
+             if c.get("mac", "").upper() == mac), f"new camera {mac}"))
     return web.Response(status=status, body=payload, content_type="application/json")
+
+
+class _NoRepeats(logging.Filter):
+    """Drop a message already logged in the last five minutes."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._seen: dict[str, float] = {}
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message, now = record.getMessage(), record.created
+        if now - self._seen.get(message, float("-inf")) < 300:
+            return False
+        self._seen[message] = now
+        return True
 
 
 def make_app(
@@ -359,6 +379,10 @@ def make_app(
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
     app.on_response_prepare.append(revalidate_static)
+    if cloud_sink:
+        cloud_sink.name_of = lambda ip: next(
+            (f"camera '{c['name']}'" for c in app["cameras"].values() if c["ip"] == ip),
+            f"camera at {ip}")
     app.router.add_get("/", index)
     app.router.add_static("/static", STATIC)
     app.router.add_get("/api/cameras", list_cameras)
@@ -395,9 +419,12 @@ def main() -> None:
     parser.add_argument("--cloud-sink-port", type=int, default=8894)
     parser.add_argument("--debug", action="store_true")
     args = parser.parse_args()
-    logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO)
+    logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO,
+                        format="%(levelname)s %(message)s")
+    logging.getLogger("kodaxweb.vlvl").addFilter(_NoRepeats())  # an offline camera retries every 6 s
     sink = (
         CloudSink(args.cloud_sink_host, args.cloud_sink_port, args.data_dir.resolve())
         if args.cloud_sink else None
     )
-    web.run_app(make_app(args.data_dir.resolve(), cloud_sink=sink), host=args.host, port=args.port)
+    web.run_app(make_app(args.data_dir.resolve(), cloud_sink=sink), host=args.host, port=args.port,
+                access_log=logging.getLogger("aiohttp.access") if args.debug else None)
