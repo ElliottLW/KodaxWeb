@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import ctypes
 import getpass
 import sys
 from datetime import datetime
@@ -32,10 +33,12 @@ def _ask(prompt: str, default: str = "") -> str:
 def _local_timezone() -> str:
     """The laptop's IANA time zone name, if it can be worked out."""
     try:
-        import tzlocal  # optional
-
-        return str(tzlocal.get_localzone_name())
-    except Exception:  # noqa: BLE001 - any failure just means "ask"
+        if sys.platform == "win32":
+            name, err = ctypes.create_unicode_buffer(64), ctypes.c_int(0)
+            ctypes.CDLL("icu.dll").ucal_getDefaultTimeZone(name, 64, ctypes.byref(err))
+            return name.value if "/" in name.value else ""
+        return str(Path("/etc/localtime").resolve()).partition("zoneinfo/")[2]
+    except OSError:
         return ""
 
 
@@ -67,7 +70,8 @@ async def _pair(args: argparse.Namespace) -> int:
         password = ""
         if security != "OPEN":
             password = args.password or getpass.getpass("Wi-Fi password (hidden): ")
-        timezone = args.timezone or _ask("Time zone, e.g. Europe/London", _local_timezone() or "UTC")
+        timezone = args.timezone or _local_timezone() or _ask("Time zone, e.g. Europe/London", "UTC")
+        print(f"Time zone: {timezone}  (change with --timezone)")
         offset = datetime.now().astimezone().utcoffset()
         offset_minutes = int(offset.total_seconds() // 60) if offset else 0
 
