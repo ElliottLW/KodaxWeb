@@ -150,7 +150,7 @@ class CloudRelay:
             server = await asyncio.start_server(
                 self.handle, host, port, ssl=_tls_context(self._data_dir))
             _LOGGER.info("relaying %s:%d to %s; capture in %s", host, port,
-                         self._upstream, self._log_path)
+                         self._upstream if self._forward else "local replies", self._log_path)
             async with server:
                 await server.serve_forever()
 

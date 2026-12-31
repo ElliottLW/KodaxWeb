@@ -89,7 +89,7 @@ On the laptop, with this repository and the requirements installed:
    creates a Wi-Fi network called `KodakCam-…`.
 2. Connect the laptop to that network.
 3. Run the setup command and answer its questions (your 2.4 GHz Wi-Fi name and
-   password, and time zone). It reads the `KodakCam-…` name and sends the same
+   password; the time zone is taken from the laptop). It reads the `KodakCam-…` name and sends the same
    Wi-Fi command the official app would for that hotspot and camera model:
 
    ```bash
@@ -101,16 +101,20 @@ On the laptop, with this repository and the requirements installed:
    help) and use **Add camera** in the web app.
 
 A reset camera can lose its server addresses and its registration. Setup
-sends the factory addresses, but registering needs Kodak's still-running
-server, so before pairing:
+sends the factory addresses, and `--cloud-sink` answers the registration with
+made-up keys, so no Kodak server or account is involved. Point
+`api-t01-r3.perimetersafe.com` at this machine too. The camera calls it over
+HTTPS on port 443, so put a TLS proxy in front of the app. The camera only
+offers older ciphers; with Caddy:
 
-- add a DNS CNAME from `api-t01-r3.perimetersafe.com` (which no longer
-  resolves) to `api-t01-r1.perimetersafe.com`, and
-- get a token with `py tools/get_cloud_token.py` and run setup with
-  `--cloud-token TOKEN`.
-
-Without this the camera's setup log says `1_FailToConnServer` and it leaves
-your Wi-Fi. The web page's setup does not send a token.
+```
+https://api-t01-r3.perimetersafe.com {
+    tls /path/to/data/cloud-sink.pem /path/to/data/cloud-sink.key {
+        ciphers TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA
+    }
+    reverse_proxy 127.0.0.1:8099
+}
+```
 
 Point `mqtt-t01-r1.perimetersafe.com`, `mqtt-t01-r2.perimetersafe.com`, and
 `mqtt-t01-r3.perimetersafe.com` at the machine running KodaxWeb (a UniFi

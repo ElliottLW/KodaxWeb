@@ -19,6 +19,7 @@ import aiohttp
 from . import DEFAULT_DATA_DIR, camera_api, setup_flow
 from .cloud_sink import CloudSink
 from .live import AUDIO_AVAILABLE, LiveHub
+from .local_cloud import local_reply
 from .ptz_limits import SoftLimits
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -338,6 +339,14 @@ async def on_cleanup(app: web.Application) -> None:
     await app["http"].close()
 
 
+async def camera_cloud(request: web.Request) -> web.Response:
+    """The registration calls a camera makes; needs HTTPS on 443 in front."""
+    status, payload = local_reply(request.method, request.path, await request.read())
+    logging.getLogger("kodaxweb.local_cloud").info(
+        "camera %s %s -> %s", request.method, request.path, status)
+    return web.Response(status=status, body=payload, content_type="application/json")
+
+
 def make_app(
     data_dir: Path = DEFAULT_DATA_DIR,
     cloud_sink: CloudSink | None = None,
@@ -365,6 +374,8 @@ def make_app(
     app.router.add_get("/api/cameras/{cam}/live", live_ws)
     app.router.add_get("/api/setup/find", setup_find)
     app.router.add_post("/api/setup/run", setup_run)
+    if cloud_sink:
+        app.router.add_route("*", r"/{v:v\d}/devices/{device}/{action}", camera_cloud)
     return app
 
 
