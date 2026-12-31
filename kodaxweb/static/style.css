@@ -39,7 +39,9 @@ p { margin: 0 0 12px; }
 .shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
 .sidebar { background: var(--panel); border-right: 1px solid var(--line); padding: 20px 14px;
   display: flex; flex-direction: column; gap: 8px; }
-.brand { font-weight: 700; font-size: 20px; padding: 0 8px 14px; }
+.brand { font-weight: 700; font-size: 20px; padding: 0 8px 14px; display: flex; align-items: center; }
+.brand img { margin-right: 8px; }
+.brand small { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--muted); }
 .brand span { color: var(--accent); }
 .camera-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .camera-list button { all: unset; cursor: pointer; padding: 9px 10px; border-radius: 8px; display: flex; flex-direction: column; }

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect width="256" height="256" rx="56" fill="#1F3A40"/>
+  <!-- browser window as the camera body, with a lens wedge -->
+  <rect x="28" y="60" width="160" height="144" rx="18" fill="#F29F3D"/>
+  <path d="M196 120 L222 102 Q230 97 230 107 L230 173 Q230 183 222 178 L196 160 Z" fill="#F29F3D"/>
+  <g fill="#1F3A40"><circle cx="50" cy="80" r="6"/><circle cx="70" cy="80" r="6"/><circle cx="90" cy="80" r="6"/></g>
+  <rect x="28" y="96" width="160" height="6" fill="#1F3A40"/>
+  <!-- lens -->
+  <circle cx="108" cy="153" r="39" fill="#FFF1D6"/>
+  <circle cx="108" cy="153" r="26" fill="#1F3A40"/>
+  <circle cx="118" cy="143" r="8" fill="#FFF1D6"/>
+  <!-- wi-fi: pairing a camera -->
+  <g fill="none" stroke="#FFF1D6" stroke-width="9" stroke-linecap="round">
+    <path d="M186 58 Q201 45 216 58"/><path d="M172 41 Q201 16 230 41"/>
+  </g>
+</svg>
