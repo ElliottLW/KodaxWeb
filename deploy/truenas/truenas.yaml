@@ -14,7 +14,7 @@ services:
     network_mode: host
     environment:
       # Git tag to run. To upgrade, change this and save.
-      KODAX_VERSION: v1.1.2
+      KODAX_VERSION: v1.1.1
       TZ: Europe/London
       PYTHONUNBUFFERED: "1"
     volumes:
