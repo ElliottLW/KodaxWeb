@@ -55,6 +55,10 @@ Run it from this folder, open <http://localhost:8099> and add each camera by its
 
 Live view needs `https://` or `http://localhost`, so put the app behind HTTPS on a server.
 
+## Run it on a server
+
+[deploy/](deploy/README.md) has ready-made setups for TrueNAS SCALE and for Proxmox or Debian. Thanks to [Anthony Main](https://github.com/anthonycmain) for contributing the TrueNAS one.
+
 ## Run it as your own camera server
 
 Do this to set up new or reset cameras, and to stop existing ones depending on Kodak.
