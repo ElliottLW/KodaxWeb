@@ -3,7 +3,7 @@
 # Run it again with a newer tag to upgrade: ./install.sh v1.2.0
 set -euo pipefail
 
-version="${1:-v1.1.2}"
+version="${1:-v1.1.1}"
 app=/opt/kodaxweb
 
 [ "$(id -u)" = 0 ] || { echo "Run as root." >&2; exit 1; }
