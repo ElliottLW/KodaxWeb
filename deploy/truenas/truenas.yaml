@@ -1,0 +1,93 @@
+# KodaxWeb for TrueNAS SCALE (24.10 or newer)
+# Contributed by Anthony Main (https://github.com/anthonycmain)
+# Apps > Discover Apps > three-dot menu > Install via YAML
+#
+# Change the two lines marked CHANGE ME (same path in both), then open https://<truenas-ip>:30443
+# There is no login: keep this on your home network, never port-forward it.
+
+services:
+  kodaxweb:
+    image: python:3.13-slim
+    restart: unless-stopped
+    # Required: cameras send live video to a random UDP port on this machine's
+    # own LAN address, which Docker's normal port mapping can't pass through.
+    network_mode: host
+    environment:
+      # Git tag to run. To upgrade, change this and save.
+      KODAX_VERSION: v1.1.2
+      TZ: Europe/London
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - /mnt/tank/apps/kodaxweb:/data    # CHANGE ME: your dataset's path
+      - kodaxweb-app:/app
+    # The first start downloads the code and its packages; later starts reuse them.
+    # Setup runs as root, then the app itself runs as the TrueNAS "apps" user (568).
+    command:
+      - sh
+      - -ec
+      - |
+        dir="/app/$$KODAX_VERSION"
+        if [ ! -f "$$dir/.ready" ]; then
+          echo "Installing KodaxWeb $$KODAX_VERSION"
+          rm -rf "$$dir"
+          mkdir -p "$$dir/src" "$$dir/lib"
+          python -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' \
+            "https://github.com/ElliottLW/KodaxWeb/archive/refs/tags/$$KODAX_VERSION.tar.gz" /tmp/src.tgz
+          tar -xzf /tmp/src.tgz -C "$$dir/src" --strip-components=1 --no-same-owner
+          pip install --no-cache-dir --root-user-action=ignore \
+            --target "$$dir/lib" -r "$$dir/src/requirements.txt"
+          touch "$$dir/.ready"
+        fi
+        chown 568:568 /data || true
+        cd "$$dir/src"
+        export PYTHONPATH="$$dir/src:$$dir/lib"
+        exec setpriv --reuid=568 --regid=568 --clear-groups \
+          python -m kodaxweb --host 127.0.0.1 --port 8099 --data-dir /data --cloud-sink
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8099/', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 300s
+      start_interval: 3s
+
+  # HTTPS in front of the app: browsers only allow live view over HTTPS.
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      kodaxweb:
+        condition: service_healthy
+    volumes:
+      - /mnt/tank/apps/kodaxweb:/certs:ro    # CHANGE ME: same path as above
+    environment:
+      # To set up NEW or RESET cameras, change 30443 below to 443, after moving
+      # the TrueNAS web interface itself off port 443.
+      CADDYFILE: |
+        {
+            admin off
+            auto_https disable_redirects
+        }
+        https://:30443 {
+            tls /certs/cloud-sink.pem /certs/cloud-sink.key {
+                ciphers TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA
+            }
+            reverse_proxy 127.0.0.1:8099
+        }
+    command:
+      - sh
+      - -ec
+      - |
+        printf '%s' "$$CADDYFILE" > /tmp/Caddyfile
+        exec caddy run --config /tmp/Caddyfile --adapter caddyfile
+
+volumes:
+  kodaxweb-app:
+
+x-portals:
+  - name: Web UI
+    scheme: https
+    host: 0.0.0.0
+    port: 30443
+    path: /
